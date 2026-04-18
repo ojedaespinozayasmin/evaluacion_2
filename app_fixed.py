@@ -1,4 +1,4 @@
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, render_template, send_from_directory
 from flask_cors import CORS
 from functools import wraps
 import psycopg2
@@ -14,6 +14,16 @@ CORS(app)
 
 PORT = 5001
 SECRET_KEY = "mi-secreto-super-seguro-2026"
+
+# Servir archivos estáticos
+@app.route('/static/<path:path>')
+def serve_static(path):
+    return send_from_directory('static', path)
+
+# Página principal
+@app.route('/')
+def index():
+    return render_template('index.html')
 
 def generar_token(email, nombre):
     payload = f"{email}|{nombre}|{datetime.utcnow().timestamp()}"
@@ -109,6 +119,11 @@ def login():
     
     token = generar_token(user['email'], user['nombre'])
     return jsonify({'success': True, 'token': token, 'user': {'id': user['id'], 'email': user['email'], 'nombre': user['nombre']}}), 200
+
+@app.route('/api/me', methods=['GET'])
+@token_required
+def me():
+    return jsonify({'success': True, 'user': request.current_user}), 200
 
 @app.route('/api/cursos', methods=['GET'])
 def listar_cursos():
@@ -243,21 +258,9 @@ def filtrar_cursos():
 def health():
     return jsonify({'status': 'ok', 'version': '2.0'})
 
-@app.route('/')
-def home():
-    return jsonify({
-        'api': 'Gestion de Cursos v2.0',
-        'auth': 'JWT',
-        'endpoints': {
-            'register': 'POST /api/register',
-            'login': 'POST /api/login',
-            'cursos': 'GET /api/cursos',
-            'crear_curso': 'POST /api/cursos (token)'
-        }
-    })
-
 if __name__ == '__main__':
     print("\n" + "="*50)
-    print("🚀 API Corregida en http://localhost:" + str(PORT))
+    print("🎨 API con Interfaz Gráfica")
+    print(f"🌐 http://localhost:{PORT}")
     print("="*50)
     app.run(host='0.0.0.0', port=PORT, debug=True)
