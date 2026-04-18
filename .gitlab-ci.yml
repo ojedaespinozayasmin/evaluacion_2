@@ -1,0 +1,81 @@
+image: docker:latest
+
+services:
+  - docker:dind
+
+variables:
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ""
+
+stages:
+  - test
+  - build
+  - deploy-dev
+  - deploy-prod
+
+# Variables de entorno
+.dev_vars: &dev_vars
+  ENVIRONMENT: development
+  DATABASE_URL: postgresql://postgres:postgres@postgres:5432/gestion_cursos_dev
+
+.prod_vars: &prod_vars
+  ENVIRONMENT: production
+  DATABASE_URL: $PROD_DATABASE_URL
+
+# Job de prueba
+test:
+  stage: test
+  image: python:3.11-alpine
+  before_script:
+    - pip install -r requirements.txt
+  script:
+    - python -m pytest tests/
+  only:
+    - develop
+    - main
+
+# Build de imagen Docker
+build:
+  stage: build
+  script:
+    - docker build -t gestion-cursos-api:$CI_COMMIT_SHORT_SHA .
+    - docker tag gestion-cursos-api:$CI_COMMIT_SHORT_SHA gestion-cursos-api:latest
+  artifacts:
+    paths:
+      - docker-image.tar
+  only:
+    - develop
+    - main
+
+# Despliegue a desarrollo
+deploy-dev:
+  stage: deploy-dev
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - echo "Desplegando en ambiente DEV..."
+    - echo "Pipeline ejecutado correctamente en DEV"
+    - curl -X POST -H "Content-Type: application/json" -d '{"status":"success","environment":"dev","commit":"$CI_COMMIT_SHORT_SHA"}' $WEBHOOK_URL || true
+  environment:
+    name: development
+    url: http://dev-api.gestion-cursos.com
+  only:
+    - develop
+
+# Despliegue a producción
+deploy-prod:
+  stage: deploy-prod
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache curl
+  script:
+    - echo "Desplegando en ambiente PROD..."
+    - echo "Pipeline ejecutado correctamente en PROD"
+    - curl -X POST -H "Content-Type: application/json" -d '{"status":"success","environment":"production","commit":"$CI_COMMIT_SHORT_SHA"}' $WEBHOOK_URL || true
+  environment:
+    name: production
+    url: http://api.gestion-cursos.com
+  only:
+    - main
+  when: manual

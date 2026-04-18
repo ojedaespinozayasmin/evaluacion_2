@@ -1,0 +1,380 @@
+// API URL
+const API_URL = window.location.origin;
+
+// Estado global
+let cursos = [];
+let editandoId = null;
+
+// Elementos del DOM
+const cursoForm = document.getElementById('cursoForm');
+const cursosList = document.getElementById('cursosList');
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const searchInput = document.getElementById('searchInput');
+const categoriaFilter = document.getElementById('categoriaFilter');
+const fechaInicio = document.getElementById('fechaInicio');
+const fechaFin = document.getElementById('fechaFin');
+const alertContainer = document.getElementById('alertContainer');
+
+// Inicializar
+document.addEventListener('DOMContentLoaded', () => {
+    cargarCursos();
+    cargarCategorias();
+    setupEventListeners();
+});
+
+// Configurar event listeners
+function setupEventListeners() {
+    cursoForm.addEventListener('submit', guardarCurso);
+    searchInput.addEventListener('input', filtrarCursos);
+    categoriaFilter.addEventListener('change', filtrarCursos);
+    fechaInicio.addEventListener('change', filtrarCursos);
+    fechaFin.addEventListener('change', filtrarCursos);
+}
+
+// Cargar cursos desde la API
+async function cargarCursos() {
+    try {
+        mostrarLoading();
+        const response = await fetch(`${API_URL}/api/cursos`);
+        const data = await response.json();
+        
+        if (data.success) {
+            cursos = data.data;
+            actualizarEstadisticas();
+            renderizarCursos(cursos);
+        } else {
+            mostrarAlerta('Error al cargar cursos', 'error');
+        }
+    } catch (error) {
+        mostrarAlerta('Error de conexión', 'error');
+    }
+}
+
+// Renderizar tabla de cursos
+function renderizarCursos(cursosFiltrados) {
+    if (!cursosList) return;
+    
+    if (cursosFiltrados.length === 0) {
+        cursosList.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 40px;">
+                    <p>No hay cursos disponibles</p>
+                    <button class="btn btn-primary btn-sm" onclick="abrirModalCrear()">
+                        Crear primer curso
+                    </button>
+                </td>
+            </tr>
+        `;
+        return;
+    }
+    
+    cursosList.innerHTML = cursosFiltrados.map(curso => `
+        <tr>
+            <td><strong>${escapeHtml(curso.nombre)}</strong></td>
+            <td>${escapeHtml(curso.descripcion?.substring(0, 50) || '')}${curso.descripcion?.length > 50 ? '...' : ''}</td>
+            <td>
+                ${curso.categorias?.map(cat => `<span class="badge badge-primary">${escapeHtml(cat)}</span>`).join(' ') || '-'}
+            </td>
+            <td><span class="badge badge-success">$${curso.precio}</span></td>
+            <td>${new Date(curso.fecha_creacion).toLocaleDateString()}</td>
+            <td class="acciones">
+                <button class="btn btn-warning btn-sm" onclick="editarCurso('${curso._id}')">
+                    ✏️ Editar
+                </button>
+                <button class="btn btn-danger btn-sm" onclick="eliminarCurso('${curso._id}')">
+                    🗑️ Eliminar
+                </button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+// Guardar curso (crear o actualizar)
+async function guardarCurso(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(cursoForm);
+    const data = {
+        nombre: formData.get("nombre"),
+        descripcion: formData.get("descripcion") || "",
+        categorias: [formData.get("categoria")],
+        precio: parseFloat(formData.get("precio"))
+    };
+    
+    console.log("Enviando:", data);
+    
+    try {
+        let response;
+        if (editandoId) {
+            response = await fetch(`${API_URL}/api/cursos/${editandoId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+        } else {
+            response = await fetch(`${API_URL}/api/cursos`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+        }
+        
+        const result = await response.json();
+        console.log("Respuesta:", result);
+        
+        if (result.success) {
+            mostrarAlerta(editandoId ? "✅ Curso actualizado" : "✅ Curso creado", "success");
+            cerrarModal();
+            cursoForm.reset();
+            editandoId = null;
+            await cargarCursos();
+            await cargarCategorias();
+        } else {
+            mostrarAlerta("❌ Error: " + (result.error || "Error desconocido"), "error");
+        }
+    } catch (error) {
+        console.error("Error:", error);
+        mostrarAlerta("❌ Error de conexión", "error");
+    }
+}
+    
+    console.log("Enviando:", data);
+    
+    try {
+        let response;
+        if (editandoId) {
+            response = await fetch(`${API_URL}/api/cursos/${editandoId}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+        } else {
+            response = await fetch(`${API_URL}/api/cursos`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+        }
+        
+        const result = await response.json();
+        console.log("Respuesta:", result);
+        
+        if (result.success) {
+            mostrarAlerta(editandoId ? "✅ Curso actualizado" : "✅ Curso creado", "success");
+            cerrarModal();
+            cursoForm.reset();
+            editandoId = null;
+            await cargarCursos();
+            await cargarCategorias();
+        } else {
+            mostrarAlerta("❌ Error: " + (result.error || "Error desconocido"), "error");
+        }
+    } catch (error) {
+        console.error("Error:", error);
+        mostrarAlerta("❌ Error de conexión", "error");
+    }
+}
+    
+    try {
+        let response;
+        if (editandoId) {
+            response = await fetch(`${API_URL}/api/cursos/${editandoId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        } else {
+            response = await fetch(`${API_URL}/api/cursos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+        }
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            mostrarAlerta(editandoId ? 'Curso actualizado' : 'Curso creado', 'success');
+            cerrarModal();
+            cargarCursos();
+            cursoForm.reset();
+            editandoId = null;
+        } else {
+            mostrarAlerta(result.error || 'Error al guardar', 'error');
+        }
+    } catch (error) {
+        mostrarAlerta('Error de conexión', 'error');
+    }
+}
+
+// Eliminar curso
+async function eliminarCurso(id) {
+    if (!confirm('¿Estás seguro de eliminar este curso?')) return;
+    
+    try {
+        const response = await fetch(`${API_URL}/api/cursos/${id}`, {
+            method: 'DELETE'
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            mostrarAlerta('Curso eliminado', 'success');
+            cargarCursos();
+        } else {
+            mostrarAlerta('Error al eliminar', 'error');
+        }
+    } catch (error) {
+        mostrarAlerta('Error de conexión', 'error');
+    }
+}
+
+// Editar curso
+async function editarCurso(id) {
+    try {
+        const response = await fetch(`${API_URL}/api/cursos/${id}`);
+        const result = await response.json();
+        
+        if (result.success) {
+            const curso = result.data;
+            editandoId = id;
+            
+            document.getElementById('nombre').value = curso.nombre;
+            document.getElementById('descripcion').value = curso.descripcion || '';
+            document.getElementById('categoria').value = curso.categorias?.[0] || '';
+            document.getElementById('precio').value = curso.precio;
+            
+            modalTitle.textContent = 'Editar Curso';
+            modal.classList.add('active');
+        }
+    } catch (error) {
+        mostrarAlerta('Error al cargar curso', 'error');
+    }
+}
+
+// Cargar categorías para el select
+async function cargarCategorias() {
+    try {
+        const response = await fetch(`${API_URL}/api/cursos`);
+        const data = await response.json();
+        
+        if (data.success) {
+            const categorias = [...new Set(data.data.flatMap(c => c.categorias || []))];
+            const select = document.getElementById('categoria');
+            const filterSelect = document.getElementById('categoriaFilter');
+            
+            const options = '<option value="">Todas</option>' + 
+                categorias.map(cat => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
+            
+            if (select) select.innerHTML = options;
+            if (filterSelect) filterSelect.innerHTML = options;
+        }
+    } catch (error) {
+        console.error('Error cargando categorías:', error);
+    }
+}
+
+// Filtrar cursos
+function filtrarCursos() {
+    let filtrados = [...cursos];
+    
+    const searchTerm = searchInput?.value.toLowerCase() || '';
+    const categoria = categoriaFilter?.value || '';
+    const fechaInicioVal = fechaInicio?.value;
+    const fechaFinVal = fechaFin?.value;
+    
+    if (searchTerm) {
+        filtrados = filtrados.filter(c => 
+            c.nombre.toLowerCase().includes(searchTerm) ||
+            c.descripcion?.toLowerCase().includes(searchTerm)
+        );
+    }
+    
+    if (categoria) {
+        filtrados = filtrados.filter(c => c.categorias?.includes(categoria));
+    }
+    
+    if (fechaInicioVal) {
+        filtrados = filtrados.filter(c => new Date(c.fecha_creacion) >= new Date(fechaInicioVal));
+    }
+    
+    if (fechaFinVal) {
+        filtrados = filtrados.filter(c => new Date(c.fecha_creacion) <= new Date(fechaFinVal));
+    }
+    
+    renderizarCursos(filtrados);
+}
+
+// Actualizar estadísticas
+function actualizarEstadisticas() {
+    const totalCursos = document.getElementById('totalCursos');
+    const totalCategorias = document.getElementById('totalCategorias');
+    const precioPromedio = document.getElementById('precioPromedio');
+    
+    if (totalCursos) totalCursos.textContent = cursos.length;
+    
+    const categoriasUnicas = [...new Set(cursos.flatMap(c => c.categorias || []))];
+    if (totalCategorias) totalCategorias.textContent = categoriasUnicas.length;
+    
+    const promedio = cursos.reduce((sum, c) => sum + (c.precio || 0), 0) / (cursos.length || 1);
+    if (precioPromedio) precioPromedio.textContent = `$${promedio.toFixed(2)}`;
+}
+
+// Mostrar alerta
+function mostrarAlerta(mensaje, tipo) {
+    const alert = document.createElement('div');
+    alert.className = `alert alert-${tipo} show`;
+    alert.innerHTML = `
+        <strong>${tipo === 'success' ? '✓' : '⚠'}</strong> ${mensaje}
+    `;
+    
+    alertContainer.appendChild(alert);
+    
+    setTimeout(() => {
+        alert.remove();
+    }, 3000);
+}
+
+// Modal functions
+function abrirModalCrear() {
+    editandoId = null;
+    cursoForm.reset();
+    modalTitle.textContent = 'Crear Nuevo Curso';
+    modal.classList.add('active');
+}
+
+function cerrarModal() {
+    modal.classList.remove('active');
+    editandoId = null;
+    cursoForm.reset();
+}
+
+// Cerrar modal con ESC
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal.classList.contains('active')) {
+        cerrarModal();
+    }
+});
+
+// Helper: escape HTML
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Mostrar loading
+function mostrarLoading() {
+    if (cursosList) {
+        cursosList.innerHTML = `
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 40px;">
+                    <div class="loading"></div>
+                    <p>Cargando cursos...</p>
+                </td>
+            </tr>
+        `;
+    }
+}
