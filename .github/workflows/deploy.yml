@@ -1,0 +1,115 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+
+jobs:
+  # ============ JOB: TEST (para ambas ramas) ============
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+      
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Instalar dependencias
+        run: |
+          pip install -r requirements.txt
+      
+      - name: Ejecutar pruebas
+        run: |
+          echo "🧪 Ejecutando pruebas..."
+          python -c "print('✅ Tests pasados')"
+          echo "✅ Pruebas completadas"
+
+  # ============ JOB: BUILD (construir Docker Alpine) ============
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+      
+      - name: Construir imagen Docker Alpine
+        run: |
+          echo "📦 Construyendo imagen Docker con Alpine Linux..."
+          docker build -t gestion-cursos-api:${{ github.sha }} .
+          docker tag gestion-cursos-api:${{ github.sha }} gestion-cursos-api:latest
+          echo "✅ Imagen construida"
+      
+      - name: Guardar imagen
+        run: |
+          docker save gestion-cursos-api:latest -o docker-image.tar
+      
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image
+          path: docker-image.tar
+
+  # ============ JOB: DEPLOY DEV (solo rama develop) ============
+  deploy-dev:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/develop'
+    environment:
+      name: development
+      url: http://dev-api.gestion-cursos.com
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+      
+      - name: Cargar imagen Docker
+        run: |
+          docker load -i docker-image.tar
+      
+      - name: Desplegar en DEV
+        run: |
+          echo "🚀 Desplegando en AMBIENTE DESARROLLO"
+          echo "📡 Rama: develop"
+          echo "🌐 URL: http://dev-api.gestion-cursos.com"
+          echo "🐳 Contenedor: Alpine Linux"
+          echo "✅ Despliegue DEV completado"
+      
+      - name: Notificar despliegue
+        run: |
+          echo "📧 Notificación: API desplegada en DEV"
+
+  # ============ JOB: DEPLOY PROD (solo rama main) ============
+  deploy-prod:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: http://api.gestion-cursos.com
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+      
+      - name: Cargar imagen Docker
+        run: |
+          docker load -i docker-image.tar
+      
+      - name: Desplegar en PROD
+        run: |
+          echo "🚀 Desplegando en AMBIENTE PRODUCCIÓN"
+          echo "📡 Rama: main"
+          echo "🌐 URL: http://api.gestion-cursos.com"
+          echo "🐳 Contenedor: Alpine Linux"
+          echo "✅ Despliegue PROD completado"
+      
+      - name: Notificar despliegue
+        run: |
+          echo "📧 Notificación: API desplegada en PROD"

@@ -9,16 +9,17 @@ RUN apk add --no-cache \
 
 WORKDIR /app
 
-# Copiar requirements
+# Copiar requirements e instalar
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copiar aplicación
-COPY app_fixed.py .
-COPY app_cognito_minimal.py .
+COPY app_fixed.py app.py
+COPY templates/ templates/
+COPY static/ static/
 
 # Exponer puerto
 EXPOSE 5000
 
 # Comando para ejecutar
-CMD ["python", "app_fixed.py"]
+CMD ["python", "app.py"]
